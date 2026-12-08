@@ -4,8 +4,8 @@
 
 #include <tuple>
 
-#include "../peripheral/readable_state/ReadableState.hpp"
 #include "../peripheral/readable_state/introspective_state/IntrospectiveState.hpp"
+#include "../peripheral/readable_state/ReadableState.hpp"
 #include "../peripheral/readable_state/writable_state/WritableState.hpp"
 #include "../viz/artists/_index.hpp"
 

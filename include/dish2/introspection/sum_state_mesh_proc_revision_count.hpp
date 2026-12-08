@@ -31,7 +31,7 @@ size_t sum_state_mesh_proc_revision_count(
     size_t{},
     [](const size_t accumulator, const auto& in){
       if ( !in.HoldsProcImpl().value() ) return accumulator;
-      else return accumulator + in.GetRevisionCount();
+      else return accumulator + in.GetNumRevisionsPulled();
     }
   );
 

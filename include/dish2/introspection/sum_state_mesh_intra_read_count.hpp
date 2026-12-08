@@ -31,7 +31,7 @@ size_t sum_state_mesh_intra_read_count(
     size_t{},
     [](const size_t accumulator, const auto& in){
       if ( !in.HoldsIntraImpl().value() ) return accumulator;
-      else return accumulator + in.GetReadCount();
+      else return accumulator + in.GetNumReadsPerformed();
     }
   );
 
