@@ -123,11 +123,12 @@ jobs:
       - name: Install APT packages
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --allow-downgrades --no-install-recommends ccache libcurl4-openssl-dev libdw-dev liblzma-dev libmetis-dev libomp-dev libopenmpi-dev libsfml-dev openmpi-bin zlib1g-dev
+          sudo apt-get install -y --allow-downgrades --no-install-recommends ccache libcurl4-openssl-dev libdw-dev liblzma-dev libmetis-dev libomp-dev libopenmpi-dev libsfml-dev openmpi-bin tree zip zlib1g-dev
       - name: Install Python packages
         run: |
           python3 -m pip install --user --timeout 60 --retries 100 --upgrade pip
           pip3 install --user --timeout 60 --retries 100 --ignore-installed -r third-party/requirements.txt
+          pip3 install --user --timeout 60 --retries 100 --ignore-installed -r docs/requirements.txt
       - name: Install emsdk
         run: |
           ./third-party/install_emsdk.sh
