@@ -25,7 +25,7 @@ static void DoBench(benchmark::State& state) {
   for (auto _ : state) ++cell_update_counter;
 
   // these are summed over threads
-  state.counters["Num Cells"] = NUM_CELLS / state.threads;
+  state.counters["Num Cells"] = NUM_CELLS / state.threads();
   state.counters["Num Threads"] = 1;
   state.counters["Cell-Updates Executed"] = cell_update_counter;
 
