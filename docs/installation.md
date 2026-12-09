@@ -17,7 +17,7 @@ Or download the [tarball](https://github.com/mmore500/dishtiny/tarball/master):
 ## Containerization
 
 This project has a [containerized build enviroment](https://docs.docker.com/engine/reference/commandline/build/) available with all its dependencies installed. Either build a copy of the container locally from the project's `Dockerfile`,
-or get a copy of the container from the [GitHub Container Registry](https://github.com/mmore500/dishtiny/pkgs/container/dishtiny).
+or get a copy of the container from the [GitHub Container Registry](https://ghcr.io/mmore500/dishtiny).
 
 If you have [Docker](https://docs.docker.com/) installed, you can launch an interactive shell inside the dishtiny container like so,
 ```bash

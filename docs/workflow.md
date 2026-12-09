@@ -150,7 +150,7 @@ If you're interested in working with DISHTINY but you are concerned about the co
 
 Containerization allow DISHTINY's dependencies to be bundled up and trivially deployed to heterogeneous endpoints like Google Cloud shell, your desktop machine, or the HPCC.
 DISHTINY's Dockerfile defines a recipe for building a container hosting all of DISHTINY's dependencies.
-Built containers are [hosted on the GitHub Container Registry](https://github.com/mmore500/dishtiny/pkgs/container/dishtiny).
+Built containers are [hosted on the GitHub Container Registry](https://ghcr.io/mmore500/dishtiny).
 [Singularity](https://sylabs.io/singularity/) allows us to run these containers on the HPCC.
 
 You can take the container for a whirl with an interactive shell session with this command,
