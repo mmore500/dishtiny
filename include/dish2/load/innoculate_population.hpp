@@ -7,6 +7,7 @@
 
 #include "../../../third-party/conduit/include/uitsl/polyfill/filesystem.hpp"
 #include "../../../third-party/conduit/include/uitsl/utility/keyname_directory_filter.hpp"
+#include "../../../third-party/conduit/include/uitsl/utility/print_utils.hpp"
 #include "../../../third-party/Empirical/include/emp/base/always_assert.hpp"
 #include "../../../third-party/Empirical/include/emp/base/assert.hpp"
 #include "../../../third-party/Empirical/include/emp/base/vector.hpp"
@@ -60,7 +61,7 @@ void innoculate_population( dish2::ThreadWorld<Spec>& world ) {
       }
     ) != std::end(bucket) ) return false;
     return true;
-  }(), emp::to_string( innoculum_paths ));
+  }(), uitsl::to_string( innoculum_paths ));
 
   // all buckets have unique root ids
   emp_always_assert([&](){
@@ -71,7 +72,7 @@ void innoculate_population( dish2::ThreadWorld<Spec>& world ) {
       []( const auto& bucket ){ return bucket.front().root_id.GetID(); }
     );
     return root_ids.size() == innoculum_buckets.size();
-  }(), emp::to_string( innoculum_paths ));
+  }(), uitsl::to_string( innoculum_paths ));
 
 
   dish2::seed_genomes_into<Spec, dish2::is_native()>(innoculum_buckets, world);

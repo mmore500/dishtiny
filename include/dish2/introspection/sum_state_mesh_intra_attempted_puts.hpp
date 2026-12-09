@@ -31,7 +31,7 @@ size_t sum_state_mesh_intra_attempted_puts(
     size_t{},
     [](const size_t accumulator, const auto& out){
       if ( !out.HoldsIntraImpl().value() ) return accumulator;
-      else return accumulator + out.GetAttemptedPutCount();
+      else return accumulator + out.GetNumPutsAttempted();
     }
   );
 

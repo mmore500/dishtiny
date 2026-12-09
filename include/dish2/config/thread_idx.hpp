@@ -2,6 +2,7 @@
 #ifndef DISH2_CONFIG_THREAD_IDX_HPP_INCLUDE
 #define DISH2_CONFIG_THREAD_IDX_HPP_INCLUDE
 
+#include <cstdint>
 #include <limits>
 
 namespace dish2 {

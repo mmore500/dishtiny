@@ -1,0 +1,282 @@
+name: CI
+on:
+  push:
+    branches: [ master, dev ]
+  pull_request:
+    branches:
+      - '**'
+  schedule:
+    - cron: '0 0 * * 0'
+  workflow_dispatch:
+
+jobs:
+  deploy-assets:
+    name: Deploy Assets
+    runs-on: ubuntu-24.04
+    env:
+      PERSONAL_ACCESS_TOKEN: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: 'recursive'
+      - run: ./ci/deploy_assets.sh
+
+  tidy:
+    name: Tidy
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: 'recursive'
+      - name: Install Python packages
+        run: |
+          python3 -m pip install --user --timeout 60 --retries 100 --upgrade pip
+          pip3 install --user --timeout 60 --retries 100 --ignore-installed -r docs/requirements.txt
+          pip3 install --user --timeout 60 --retries 100 --ignore-installed -r third-party/requirements.txt
+          pip3 install --user --timeout 60 --retries 100 editorconfig-checker==2.3.54
+          ln -sf $HOME/.local/bin/ec $HOME/.local/bin/editorconfig-checker
+      - name: Install system tidy dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends rename
+      - name: Run Test Tidy
+        run: |
+          ./ci/test_tidy.sh
+
+  docs:
+    name: Docs
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: 'recursive'
+      - name: Install Python packages
+        run: |
+          python3 -m pip install --user --timeout 60 --retries 100 --upgrade pip
+          pip3 install --user --timeout 60 --retries 100 --ignore-installed -r docs/requirements.txt
+          pip3 install --user --timeout 60 --retries 100 --ignore-installed -r third-party/requirements.txt
+      - name: Install APT packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --allow-downgrades --no-install-recommends doxygen libopenmpi-dev openmpi-bin
+      - name: Documentation
+        run: |
+          make docs
+          python3 ci/test_readme_snippets.py
+
+  py-unit:
+    name: Python Unit Tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: 'recursive'
+      - name: Install Python packages
+        run: |
+          python3 -m pip install --user --timeout 60 --retries 100 --upgrade pip
+          pip3 install --user --timeout 60 --retries 100 --ignore-installed -r third-party/requirements.txt
+      - name: Run Python Tests
+        run: ./dishpylib/test/run_tests.sh
+
+  cpp-unit:
+    name: C++ Unit Tests
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        cxx: [clang++, g++]
+        mode: [ "", opt]
+      fail-fast: false
+    env:
+      DISH_MPICXX: mpicxx.openmpi
+      DISH_MPIEXEC: mpiexec.openmpi
+      OMPI_CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: 'recursive'
+      - name: Install APT packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --allow-downgrades --no-install-recommends libcurl4-openssl-dev libdw-dev liblzma-dev libmetis-dev libomp-dev libopenmpi-dev libsfml-dev openmpi-bin zlib1g-dev
+      - name: Run C++ Unit Tests
+        run: |
+          set -x
+          cd tests/dish2
+          make ${{ matrix.mode }}
+
+  source:
+    name: Source
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        cxx: [clang++, g++]
+        mode: [ "", opt]
+      fail-fast: false
+    env:
+      DISH_MPICXX: mpicxx.openmpi
+      DISH_MPIEXEC: mpiexec.openmpi
+      OMPI_CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: 'recursive'
+      - name: Install APT packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --allow-downgrades --no-install-recommends ccache libcurl4-openssl-dev libdw-dev liblzma-dev libmetis-dev libomp-dev libopenmpi-dev libsfml-dev openmpi-bin tree zip zlib1g-dev
+      - name: Install Python packages
+        run: |
+          python3 -m pip install --user --timeout 60 --retries 100 --upgrade pip
+          pip3 install --user --timeout 60 --retries 100 --ignore-installed -r third-party/requirements.txt
+          pip3 install --user --timeout 60 --retries 100 --ignore-installed -r docs/requirements.txt
+      - name: Install emsdk
+        run: |
+          ./third-party/install_emsdk.sh
+      - name: Run Tests
+        run: |
+          set -x
+          make test-source
+          make -C tests/source
+          make -C tests/source ${{ matrix.mode }}
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-24.04
+    env:
+      DISH_MPICXX: mpicxx.openmpi
+      DISH_MPIEXEC: mpiexec.openmpi
+      OMPI_CXX: clang++
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: 'recursive'
+      - name: Install APT packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --allow-downgrades --no-install-recommends clang-18 libclang-18-dev libcurl4-openssl-dev libdw-dev libhdf5-openmpi-dev liblzma-dev libmetis-dev libomp-dev libopenmpi-dev libsfml-dev llvm-18-dev openmpi-bin zlib1g-dev
+          # put clang 18 and its llvm-cov/llvm-profdata first on PATH
+          echo "/usr/lib/llvm-18/bin" >> "$GITHUB_PATH"
+      - name: Install Python packages
+        run: |
+          python3 -m pip install --user --timeout 60 --retries 100 --upgrade pip
+          pip3 install --user --timeout 60 --retries 100 --ignore-installed -r third-party/requirements.txt
+      - name: Install Force Cover
+        run: |
+          ./third-party/install_force-cover.sh
+      - run: make coverage -C tests/dish2/
+      - uses: codecov/codecov-action@v6
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false
+
+  fuzzing:
+    name: Fuzzing
+    runs-on: ubuntu-24.04
+    env:
+      DISH_MPICXX: mpicxx.openmpi
+      OMPI_CXX: clang++
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: 'recursive'
+      - name: Install APT packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --allow-downgrades --no-install-recommends gdb libcurl4-openssl-dev libdw-dev liblzma-dev libmetis-dev libomp-dev libopenmpi-dev libsfml-dev openmpi-bin zlib1g-dev
+      - name: Fuzzing
+        run: |
+          cd fuzzing
+          make
+          make opt
+
+  microbenchmarks:
+    name: Microbenchmarks
+    runs-on: ubuntu-24.04
+    env:
+      CONTEXT: actions
+      DISH_MPICXX: mpicxx.openmpi
+      DISH_MPIEXEC: mpiexec.openmpi
+      OMPI_CXX: clang++
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: 'recursive'
+      - name: Install APT packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --allow-downgrades --no-install-recommends libbenchmark-dev libcurl4-openssl-dev libdw-dev liblzma-dev libmetis-dev libomp-dev libopenmpi-dev libsfml-dev openmpi-bin zlib1g-dev
+          npm install -g jsonlint@1.6.3
+      - name: Install Python packages
+        run: |
+          python3 -m pip install --user --timeout 60 --retries 100 --upgrade pip
+          pip3 install --user --timeout 60 --retries 100 --ignore-installed -r third-party/requirements.txt
+      - name: Microbenchmarks
+        run: |
+          cd microbenchmarks
+          make
+
+  deploy-pages:
+    name: Deploy to GitHub Pages
+    runs-on: ubuntu-24.04
+    if: github.ref == 'refs/heads/master'
+    needs:
+      - coverage
+      - cpp-unit
+      - docs
+      - fuzzing
+      - microbenchmarks
+      - py-unit
+      - source
+      - tidy
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: 'recursive'
+      - name: Install APT packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --allow-downgrades --no-install-recommends doxygen
+      - name: Install Python packages
+        run: |
+          python3 -m pip install --user --timeout 60 --retries 100 --upgrade pip
+          pip3 install --user --timeout 60 --retries 100 --ignore-installed -r docs/requirements.txt
+          pip3 install --user --timeout 60 --retries 100 --ignore-installed -r third-party/requirements.txt
+      - run: |
+          ./third-party/install_emsdk.sh
+          make web-deploy
+          make badges
+          git clone https://github.com/mmore500/dishtiny.git -b web-archive deploy/
+          cp -r web/ deploy/master/
+      - uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          branch: gh-pages # The branch the action should deploy to.
+          folder: deploy # The folder the action should deploy.
+          clean: true # Automatically remove deleted files from the deploy branch
+
+  docker:
+    name: Docker Build and Deploy to ghcr.io
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: 'recursive'
+      - name: Login to GitHub Container Registry
+        if: github.ref == 'refs/heads/master'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: ${{ github.ref == 'refs/heads/master' }}
+          tags: |
+            ghcr.io/${{ github.repository }}:latest
+            ghcr.io/${{ github.repository }}:sha-${{ github.sha }}

@@ -1,74 +1,112 @@
-FROM mmore500/conduit:sha-785924c@sha256:b849a941afe8fff6135b2b8d22e7f5d206ffe94b9aa1477922df362ae9a1d013
-
-USER root
+# Pull base image.
+FROM ubuntu:24.04
 
 COPY . /opt/dishtiny
 
-# checking out fails unless we deinit and then init
-RUN \
-  git -C /opt/dishtiny remote --verbose \
-    && \
-  git -C /opt/dishtiny submodule deinit . \
-    && \
-  git -C /opt/dishtiny submodule update --init --recursive \
-    && \
-  (git -C /opt/dishtiny fetch --recurse-submodules --jobs 16 || true) \
-    && \
-  echo "attempted unshallowed source for use as cache"
+SHELL ["/bin/bash", "-c"]
+
+# Define default working directory.
+WORKDIR /opt/dishtiny
+
+# Prevent interactive time zone config.
+# adapted from https://askubuntu.com/a/1013396
+ENV DEBIAN_FRONTEND=noninteractive
 
 RUN \
-  echo "deb http://archive.ubuntu.com/ubuntu focal main restricted universe multiverse" >> "/etc/apt/sources.list" \
+  echo 'Acquire::http::Timeout "60";' >> "/etc/apt/apt.conf.d/99timeout" \
     && \
-  echo "Package: libhdf5-dev" >> "/etc/apt/preferences" \
+  echo 'Acquire::ftp::Timeout "60";' >> "/etc/apt/apt.conf.d/99timeout" \
     && \
-  echo "Pin: release n=bionic" >> "/etc/apt/preferences" \
+  echo 'Acquire::Retries "100";' >> "/etc/apt/apt.conf.d/99timeout" \
     && \
-  echo "Pin-priority: -10" >> "/etc/apt/preferences" \
-    && \
-  echo >> "/etc/apt/preferences" \
-    && \
-  echo "Package: libhdf5-dev" >> "/etc/apt/preferences" \
-    && \
-  echo "Pin: release n=focal" >> "/etc/apt/preferences" \
-    && \
-  echo "Pin-priority: 900" >> "/etc/apt/preferences" \
-    && \
-  apt-get update \
-    && \
-  apt-get upgrade -y \
-    && \
-  apt-get install -y aptitude \
-    && \
-  apt-get purge -y libhdf5-dev \
-    && \
-  aptitude install -y libhdf5-dev \
-    && \
-  echo "upgrade success"
+  echo "buffed apt-get resiliency"
 
 RUN \
   apt-get update -qq \
     && \
-  apt-get install -y --allow-downgrades --no-install-recommends \
+  apt-get install -y --no-install-recommends \
+    build-essential \
+    ca-certificates \
     ccache \
+    clang-18 \
+    cmake \
+    curl \
+    doxygen \
+    gdb \
+    git \
+    gzip \
     imagemagick \
-    ioping \
+    libbenchmark-dev \
+    libclang-18-dev \
     libcurl4-openssl-dev \
     libdw-dev \
+    libhdf5-openmpi-dev \
+    liblzma-dev \
+    libmetis-dev \
     libomp-dev \
+    libopenmpi-dev \
     libsfml-dev \
+    llvm-18-dev \
     locales \
-    rdfind \
+    nodejs \
+    npm \
+    openmpi-bin \
+    python3 \
+    python3-dev \
+    python3-pip \
+    python3-venv \
     rename \
     sharutils \
-    sshpass \
+    tar \
     tree \
-    xauth \
+    xz-utils \
+    zip \
+    zlib1g-dev \
     && \
   apt-get clean \
     && \
   rm -rf /var/lib/apt/lists/* \
     && \
   echo "installed apt packages"
+
+# put clang 18 and its llvm tools on PATH
+ENV PATH="/usr/lib/llvm-18/bin:${PATH}"
+
+# adapted from https://users.open-mpi.narkive.com/tEPxZF0B/ompi-users-how-to-get-rid-of-openmpi-warning-unable-to-find-any-relevant-network-interfaces
+RUN \
+  echo "btl_base_warn_component_unused = 0" >> /etc/openmpi/openmpi-mca-params.conf \
+    && \
+  echo "configured system-wide openmpi mca parameters"
+
+COPY container/policy.xml /etc/ImageMagick-6/policy.xml
+COPY container/ccache.conf /etc/ccache.conf
+ENV CCACHE_CONFIGPATH=/etc/ccache.conf
+
+# install Python packages into a virtual environment on PATH
+# (system pip is externally managed on ubuntu 24.04)
+ENV VIRTUAL_ENV=/opt/venv
+ENV PATH="${VIRTUAL_ENV}/bin:${PATH}"
+RUN \
+  python3 -m venv "${VIRTUAL_ENV}" \
+    && \
+  python3 -m pip install --no-cache-dir --timeout 60 --retries 100 --upgrade pip \
+    && \
+  python3 -m pip install --no-cache-dir --timeout 60 --retries 100 -r /opt/dishtiny/third-party/requirements.txt \
+    && \
+  python3 -m pip install --no-cache-dir --timeout 60 --retries 100 -r /opt/dishtiny/docs/requirements.txt \
+    && \
+  python3 -m pip install --no-cache-dir --timeout 60 --retries 100 editorconfig-checker==2.3.54 \
+    && \
+  ln -s "${VIRTUAL_ENV}/bin/ec" "${VIRTUAL_ENV}/bin/editorconfig-checker" \
+    && \
+  echo "installed Python packages"
+
+RUN \
+  ./third-party/install_emsdk.sh \
+    && \
+  ./third-party/install_force-cover.sh \
+    && \
+  echo "installed third party dependencies"
 
 # set up locale
 # adapted from https://stackoverflow.com/a/55077451
@@ -77,50 +115,20 @@ RUN \
     && \
   echo "generated en_US.UTF-8 locale"
 
-# install python3.8
+# python needs this
+ENV LC_ALL=C.UTF-8
+ENV LANG=C.UTF-8
+
+# default to clang, which gives ~5% better performance than GCC
+ENV MPICH_CXX=clang++
+ENV OMPI_CXX=clang++
+ENV DISH_MPICXX=mpicxx.openmpi
+ENV DISH_MPIEXEC=mpiexec.openmpi
+
+# set up unprivileged user with access to /opt/dishtiny
 RUN \
-  add-apt-repository -y ppa:deadsnakes/ppa \
+  useradd --create-home --shell /bin/bash user \
     && \
-  apt-get install -y python3.8 python3.8-distutils \
-    && \
-  apt-get clean \
-    && \
-  rm -rf /var/lib/apt/lists/* \
-    && \
-  echo "installed python3.8"
-
-COPY container/policy.xml /etc/ImageMagick-6/policy.xml
-
-COPY container/ccache.conf /etc/ccache.conf
-ENV CCACHE_CONFIGPATH=/etc/ccache.conf
-
-RUN \
-  python3 -m pip install --no-cache-dir --timeout 60 --retries 100 --upgrade pip==21.0.1 \
-    && \
-  python3.8 -m pip install --no-cache-dir --timeout 60 --retries 100 --upgrade pip==21.0.1 \
-    && \
-  echo "upgraded pip"
-
-# need --ignore-installed for docutils
-# see https://stackoverflow.com/a/53807588
-RUN \
-  python3 -m pip install --no-cache-dir --timeout 60 --retries 100 --ignore-installed -r /opt/dishtiny/third-party/requirements.txt \
-    && \
-  python3.8 -m pip install --no-cache-dir --timeout 60 --retries 100 --ignore-installed -r /opt/dishtiny/third-party/requirements.txt \
-    && \
-  echo "installed python requirements"
-
-RUN \
-  cd /opt/dishtiny/third-party \
-    && \
-  ./install_dependencies.sh \
-    && \
-  echo "installed third party dependencies"
-
-# make sure unprivileged user has access to new files in opt
-# adapted from https://stackoverflow.com/a/27703359
-# and https://superuser.com/a/235398
-RUN \
   chgrp --recursive user /opt/dishtiny \
     && \
   chmod --recursive g+rwx /opt/dishtiny \
@@ -129,25 +137,4 @@ RUN \
 
 USER user
 
-# must be installed as user for executable to be available on PATH
-RUN \
-  pip3 install --timeout 60 --retries 100 editorconfig-checker==2.3.54 \
-    && \
-  ln -s /home/user/.local/bin/ec /home/user/.local/bin/editorconfig-checker \
-    && \
-  echo "installed editorconfig-checker"
-
-# adapted from https://askubuntu.com/a/799306
-# and https://stackoverflow.com/a/38905161
-ENV PATH "/home/user/.local/bin:$PATH"
-
-# python needs this
-ENV LC_ALL=C.UTF-8
-ENV LANG=C.UTF-8
-
-# default to clang, which gives ~5% better performance than GCC
-ENV MPICH_CXX=clang++
-ENV OMPI_CXX=clang++
-
-# Define default working directory.
-WORKDIR /opt/dishtiny
+CMD ["bash"]

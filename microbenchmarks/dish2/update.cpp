@@ -23,11 +23,11 @@ std::atomic<size_t> flag{false};
 template<size_t NUM_CELLS>
 static void DoBench(benchmark::State& state) {
 
-  const dish2::TemporaryThreadIdxOverride override( state.thread_index );
+  const dish2::TemporaryThreadIdxOverride override( state.thread_index() );
 
-  if (state.thread_index == 0) {
+  if (state.thread_index() == 0) {
     dish2::cfg.Set("N_CELLS", emp::to_string(NUM_CELLS));
-    dish2::cfg.Set("N_THREADS", emp::to_string(state.threads));
+    dish2::cfg.Set("N_THREADS", emp::to_string(state.threads()));
     // disable some services to prevent extinction
     dish2::cfg.Set("APOPTOSIS_SERVICE_FREQUENCY", "0");
     dish2::cfg.Set("CELL_AGE_SERVICE_FREQUENCY", "0");

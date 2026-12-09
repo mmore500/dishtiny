@@ -31,7 +31,7 @@ size_t sum_state_mesh_thread_net_flux(
     size_t{},
     [](const size_t accumulator, const auto& in){
       if ( !in.HoldsThreadImpl().value() ) return accumulator;
-      else return accumulator + in.GetNetFlux();
+      else return accumulator + in.GetNetFluxThroughDuct();
     }
   );
 
