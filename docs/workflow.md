@@ -120,7 +120,7 @@ export AWS_DEFAULT_REGION=my_secret
 # optional, used to prevent DockerHub throttling
 # https://hub.docker.com
 export SINGULARITY_DOCKER_USERNAME=mmore500
-export SINGULARITY_DOCKER_PASSWORD=Docker2\!rekcod
+export SINGULARITY_DOCKER_PASSWORD=my_secret
 # optional, used for twitterbot
 # https://twitter.com/TheySeeMeEvolvn
 export TWITTER_API_KEY=my_secret
