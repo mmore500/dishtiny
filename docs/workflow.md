@@ -121,6 +121,9 @@ export AWS_DEFAULT_REGION=my_secret
 # https://hub.docker.com
 export SINGULARITY_DOCKER_USERNAME=mmore500
 export SINGULARITY_DOCKER_PASSWORD=my_secret
+# optional, registry to pull containers from, e.g., ghcr.io
+# leave unset to pull from DockerHub
+export REPRO_CONTAINER_REGISTRY=ghcr.io
 # optional, used for twitterbot
 # https://twitter.com/TheySeeMeEvolvn
 export TWITTER_API_KEY=my_secret
@@ -165,6 +168,7 @@ The scripts get around this by `ssh`'ing out of the container back into the host
 You don't really need to worry about this, except you'll need to shove your HPCC username and password into your `~/.secrets.sh` file.
 You'll also have to specify a tag to pull the DISHTINY container at when you launch any scripts.
 If you're not sure which to use, you can always specify the tag `latest`.
+Containers are pulled from DockerHub unless `REPRO_CONTAINER_REGISTRY` is set (e.g., to `ghcr.io`, where CI now pushes new images).
 (This tag isn't strictly ideal because it gets regularly reassigned to the latest available container image.
 Ideally you'll use a tag associated with a specific container image that won't get reassigned, something like `sha-8e9493f`.)
 

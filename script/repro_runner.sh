@@ -37,6 +37,9 @@ for each session:
     * contains \$SLURM_JOB_NAME
     * contains hyperlink to the job log file on OSF
 
+optional environment variables:
+  REPRO_CONTAINER_REGISTRY default for --registry
+
 required environment variables:
   OSF_USERNAME
   OSF_PASSWORD
@@ -53,6 +56,7 @@ optional arguments:
   -c / --container_tag tag of docker container to run in, can include container sha (default: latest)
   -h / --help  show this message and exit
   -r / --repo_sha repo sha to check out (default: none)
+  --registry container registry to pull from, e.g., ghcr.io (default: \$REPRO_CONTAINER_REGISTRY if set, otherwise none, i.e., Docker Hub)
 
 exported environment variables:
   REPRO_ID a randomly generated 16-character string identifying this session
@@ -107,6 +111,7 @@ while [[ "$#" -gt 0 ]]; do
     -h|--help) echo "$usage"; exit;; # print help message
     -p|--project) arg_project="$2"; shift ;; # osf project id
     -r|--repo_sha) repo_sha="$2"; shift ;; # source sha to check out
+    --registry) arg_registry="$2"; shift ;; # container registry, e.g., ghcr.io
     -s|--slug) arg_slug="$2"; shift ;; # github/dockerhub project slug
     -u|--username) arg_username="$2"; shift ;; # github/dockerhub username
     *) echo "Unknown argument passed: $1"; exit 1 ;;
@@ -117,6 +122,9 @@ done
 # setup default arguments
 test ${arg_branch} || arg_branch=master
 test ${container_tag} || container_tag=latest
+test ${arg_registry} || arg_registry="${REPRO_CONTAINER_REGISTRY:-}"
+# e.g., ghcr.io/mmore500/dishtiny, or mmore500/dishtiny for Docker Hub
+container_image="${arg_registry:+${arg_registry}/}${arg_username}/${arg_slug}"
 
 echo "arg_branch ${arg_branch}"
 echo "container_tag ${container_tag}"
@@ -124,6 +132,8 @@ echo "arg_project ${arg_project}"
 echo "repo_sha ${repo_sha}"
 echo "arg_slug ${arg_slug}"
 echo "arg_username ${arg_username}"
+echo "arg_registry ${arg_registry}"
+echo "container_image ${container_image}"
 
 ################################################################################
 echo
@@ -262,7 +272,7 @@ function on_exit {
   echo "git -C ${arg_slug} fetch --depth 1 origin ${repo_sha}" >> "${rerun}"
   echo "git -C ${arg_slug} checkout FETCH_HEAD" >> "${rerun}"
   echo "git -C ${arg_slug} submodule update --init --recursive --depth 1" >> "${rerun}"
-  echo "singularity shell docker://${arg_username}/${arg_slug}@${container_tag#*@} \
+  echo "singularity shell docker://${container_image}@${container_tag#*@} \
 << 'END_OF_HEREDOC'
 ${INPUT}
 END_OF_HEREDOC" >> "${rerun}"
@@ -479,7 +489,7 @@ if [[ "${container_tag}" != *"@sha256:"* ]]; then
 
   # use several retries to fix intermittent TLS handshake timeout
   container_tag="${container_tag}@sha256:$(\
-    until singularity exec "docker://${arg_username}/${arg_slug}:${container_tag}" \
+    until singularity exec "docker://${container_image}:${container_tag}" \
       bash -c 'echo ${SINGULARITY_NAME}' \
     || (( retry++ >=5 )); do sleep $(( retry * retry * 60 )); done \
   )"
@@ -496,7 +506,7 @@ echo "--------------------------------------"
 # use several retries to fix intermittent TLS handshake timeout
 container_file="$(mktemp)"
 retry=0
-time until singularity pull --force "${container_file}" "docker://${arg_username}/${arg_slug}@${container_tag#*@}"; do
+time until singularity pull --force "${container_file}" "docker://${container_image}@${container_tag#*@}"; do
   (( retry++ >= 5 )) && echo "too many singularity pull retries" && exit 1
   echo "failed singularity pull ${retry}, trying agian" && sleep $(( retry * retry * 60 ))
 done
