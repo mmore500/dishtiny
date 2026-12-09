@@ -147,14 +147,14 @@ If you're interested in working with DISHTINY but you are concerned about the co
 
 Containerization allow DISHTINY's dependencies to be bundled up and trivially deployed to heterogeneous endpoints like Google Cloud shell, your desktop machine, or the HPCC.
 DISHTINY's Dockerfile defines a recipe for building a container hosting all of DISHTINY's dependencies.
-Built containers are [hosted on DockerHub](https://hub.docker.com/r/mmore500/dishtiny).
+Built containers are [hosted on the GitHub Container Registry](https://github.com/mmore500/dishtiny/pkgs/container/dishtiny).
 [Singularity](https://sylabs.io/singularity/) allows us to run these containers on the HPCC.
 
 You can take the container for a whirl with an interactive shell session with this command,
 ```bash
-singularity shell docker://mmore500/dishtiny:latest
+singularity shell docker://ghcr.io/mmore500/dishtiny:latest
 ```
-Here, `docker://` specifies that we should get the image from DockerHub and `latest` is a tag specifying the particular build of the container we should use.
+Here, `docker://ghcr.io/` specifies that we should get the image from the GitHub Container Registry and `latest` is a tag specifying the particular build of the container we should use.
 This might take a few minutes to download and set up the first time you run it.
 Caching should enable future runs with the same container image to boot up almost instantaneously, though.
 
