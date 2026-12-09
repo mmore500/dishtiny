@@ -2,6 +2,7 @@
 #ifndef DISH2_CONFIG_TEMPORARYTHREADIDXOVERRIDE_HPP_INCLUDE
 #define DISH2_CONFIG_TEMPORARYTHREADIDXOVERRIDE_HPP_INCLUDE
 
+#include <cstddef>
 #include <utility>
 
 #include "thread_idx.hpp"

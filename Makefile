@@ -29,7 +29,7 @@ ifeq (${IS_CLANG},0)
 	OMP_FLAG := -fopenmp=libomp
 	OMP_LINKER_FLAG := -fopenmp=libiomp5
 	# adapted from https://unix.stackexchange.com/a/530726
-	CFLAGS_march_native := -march=$(shell cat /sys/devices/cpu/caps/pmu_name)
+	CFLAGS_march_native := -march=native
 else
 	OMP_FLAG := -fopenmp
 	OMP_LINKER_FLAG := -fopenmp

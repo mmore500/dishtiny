@@ -11,7 +11,7 @@ test-%: %.cpp $(TO_ROOT)/third-party/Catch/single_include/catch2/catch.hpp
 	$(DISH_MPIEXEC) -n 1 ./$@.out
 
 cov-%: %.cpp $(TO_ROOT)/third-party/Catch/single_include/catch2/catch.hpp
-	sed "s/g++/mpicxx.openmpi/g" "/usr/bin/h5c++" > "h5c++" && chmod +x "h5c++"
+	sed "s/g++/mpicxx.openmpi/g" "$$(command -v h5c++ || command -v h5c++.openmpi)" > "h5c++" && chmod +x "h5c++"
 	export OMPI_CXX=clang++; ./h5c++ $(FLAGS) $< -lmetis -lz -lcurl -lsfml-graphics -o $@.out
 	#echo "running $@.out"
 	# execute test
