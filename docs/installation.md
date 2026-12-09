@@ -17,16 +17,16 @@ Or download the [tarball](https://github.com/mmore500/dishtiny/tarball/master):
 ## Containerization
 
 This project has a [containerized build enviroment](https://docs.docker.com/engine/reference/commandline/build/) available with all its dependencies installed. Either build a copy of the container locally from the project's `Dockerfile`,
-or get a copy of the container from [DockerHub](https://hub.docker.com/r/mmore500/dishtiny).
+or get a copy of the container from the [GitHub Container Registry](https://ghcr.io/mmore500/dishtiny).
 
 If you have [Docker](https://docs.docker.com/) installed, you can launch an interactive shell inside the dishtiny container like so,
 ```bash
-sudo docker run -it mmore500/dishtiny
+sudo docker run -it ghcr.io/mmore500/dishtiny
 ```
 
 Likewise, if you have [Singularity](https://sylabs.io/docs/) installed,
 ```bash
-singularity shell docker://mmore500/dishtiny
+singularity shell docker://ghcr.io/mmore500/dishtiny
 ```
 
 ## Hassle-free Cloud-based Development Environment with Web GUI ::sunglasses::
@@ -38,12 +38,12 @@ You can paste these commands all in at once.
 ```bash
 source <(curl -s https://raw.githubusercontent.com/mmore500/dishtiny/master/script/setup_cloudshell.sh)
 
-singularity shell docker://mmore500/dishtiny
+singularity shell docker://ghcr.io/mmore500/dishtiny
 ```
 
 ::bangbang::
 If the script hangs on a "gpg"-related step, hit `ctrl-c` and try again a few times.
-If you get an error like `Error downloading https://index.docker.io/v2/(...). Do you have permission to write to /home/mmore500/.singularity/docker?` hit `ctrl-\` and then retry the `singularity shell` step.
+If you get an error like `Error downloading https://ghcr.io/v2/(...). Do you have permission to write to /home/mmore500/.singularity/docker?` hit `ctrl-\` and then retry the `singularity shell` step.
 
 This'll take a few minutes, so go get yourself a cup of coffee ::coffee::.
 When you get back, a shell prompt from the container should be ready to rock and roll.

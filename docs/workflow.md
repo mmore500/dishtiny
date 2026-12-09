@@ -121,6 +121,9 @@ export AWS_DEFAULT_REGION=my_secret
 # https://hub.docker.com
 export SINGULARITY_DOCKER_USERNAME=mmore500
 export SINGULARITY_DOCKER_PASSWORD=my_secret
+# optional, registry to pull containers from, e.g., ghcr.io
+# leave unset to pull from DockerHub
+export REPRO_CONTAINER_REGISTRY=ghcr.io
 # optional, used for twitterbot
 # https://twitter.com/TheySeeMeEvolvn
 export TWITTER_API_KEY=my_secret
@@ -147,14 +150,14 @@ If you're interested in working with DISHTINY but you are concerned about the co
 
 Containerization allow DISHTINY's dependencies to be bundled up and trivially deployed to heterogeneous endpoints like Google Cloud shell, your desktop machine, or the HPCC.
 DISHTINY's Dockerfile defines a recipe for building a container hosting all of DISHTINY's dependencies.
-Built containers are [hosted on DockerHub](https://hub.docker.com/r/mmore500/dishtiny).
+Built containers are [hosted on the GitHub Container Registry](https://ghcr.io/mmore500/dishtiny).
 [Singularity](https://sylabs.io/singularity/) allows us to run these containers on the HPCC.
 
 You can take the container for a whirl with an interactive shell session with this command,
 ```bash
-singularity shell docker://mmore500/dishtiny:latest
+singularity shell docker://ghcr.io/mmore500/dishtiny:latest
 ```
-Here, `docker://` specifies that we should get the image from DockerHub and `latest` is a tag specifying the particular build of the container we should use.
+Here, `docker://ghcr.io/` specifies that we should get the image from the GitHub Container Registry and `latest` is a tag specifying the particular build of the container we should use.
 This might take a few minutes to download and set up the first time you run it.
 Caching should enable future runs with the same container image to boot up almost instantaneously, though.
 
@@ -165,6 +168,7 @@ The scripts get around this by `ssh`'ing out of the container back into the host
 You don't really need to worry about this, except you'll need to shove your HPCC username and password into your `~/.secrets.sh` file.
 You'll also have to specify a tag to pull the DISHTINY container at when you launch any scripts.
 If you're not sure which to use, you can always specify the tag `latest`.
+Containers are pulled from DockerHub unless `REPRO_CONTAINER_REGISTRY` is set (e.g., to `ghcr.io`, where CI now pushes new images).
 (This tag isn't strictly ideal because it gets regularly reassigned to the latest available container image.
 Ideally you'll use a tag associated with a specific container image that won't get reassigned, something like `sha-8e9493f`.)
 
