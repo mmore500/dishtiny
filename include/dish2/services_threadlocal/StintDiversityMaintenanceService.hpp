@@ -33,7 +33,7 @@ namespace dish2 {
 struct StintDiversityMaintenanceService {
 
   static bool ShouldRun( const size_t update ) {
-    const size_t freq = dish2::cfg.DIVERSITY_MAINTENANCE_SERVICE_FREQUENCY();
+    const size_t freq = dish2::cfg.STINT_DIVERSITY_MAINTENANCE_SERVICE_FREQUENCY();
     return
       freq > 0
       && uitsl::shift_mod( update, freq ) == 0
