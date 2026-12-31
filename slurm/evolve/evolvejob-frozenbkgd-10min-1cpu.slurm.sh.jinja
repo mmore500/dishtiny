@@ -1,9 +1,9 @@
 #!/bin/bash -login
 ########## Define Resources Needed with SBATCH Lines ##########
 #SBATCH --time=4:00:00
-#SBATCH --job-name a=evolve-frozenbkgd-10min-1cpu+series={{ series }}+start_stint={{ start_stint | default(0) }}
+#SBATCH --job-name a=evolve-frozenbkgd-10min-1cpu+series={{ series }}+source_stint={{ source_stint }}
 #
-#SBATCH --output="/mnt/scratch/%u/slurmlogs/a=evolve-frozenbkgd-10min-1cpu+job=%j+series={{ series }}+start_stint={{ start_stint | default(0) }}+ext.log"
+#SBATCH --output="/mnt/scratch/%u/slurmlogs/a=evolve-frozenbkgd-10min-1cpu+job=%j+series={{ series }}+source_stint={{ source_stint }}+ext.log"
 #SBATCH --mem=24G
 #SBATCH --ntasks 1
 #SBATCH --cpus-per-task 1
@@ -96,25 +96,27 @@ wait # ignores exit code of time log step
 ENDEAVOR={{ series | int // 1000 }}
 N_PROCS=1
 N_THREADS=1
-# if nonzero, load evolved population of preceding stint from read_bucket
-# otherwise, generate a population and evolve it for stint 0
-START_STINT={{ start_stint | default(0) | int }}
+GENESIS="reconstitute"
+# stint in read_bucket to load source population from
+# always founds a new run from source, continuing a previous run isn't supported
+SOURCE_STINT={{ source_stint | int }}
 MAX_STINT={{ max_stint | int }}
 # don't start another stint once this much time has elapsed
 MAX_LOOP_SECONDS=10800
 
-(( START_STINT <= MAX_STINT )) \
-|| { echo "start_stint must be <= max_stint" && exit 1; }
+(( SOURCE_STINT < MAX_STINT )) \
+|| { echo "source_stint must be < max_stint" && exit 1; }
 # same keys are used as evolvejob, so would clobber source data
 [[ "{{ read_bucket }}" != "{{ write_bucket }}" ]] \
 || { echo "read_bucket and write_bucket must differ" && exit 1; }
 
 echo "ENDEAVOR ${ENDEAVOR}"
+echo "GENESIS ${GENESIS}"
 echo "N_PROCS ${N_PROCS}"
 echo "N_THREADS ${N_THREADS}"
 echo "series {{ series }}"
+echo "SOURCE_STINT ${SOURCE_STINT}"
 echo "MAX_STINT ${MAX_STINT}"
-echo "START_STINT ${START_STINT}"
 echo "read_bucket {{ read_bucket }}"
 echo "write_bucket {{ write_bucket }}"
 echo "configpack {{ configpack }}"
@@ -133,26 +135,21 @@ wait # ignores exit code of time log step
 mkdir work
 cd work
 
-# population that background strains are re-injected from, same for all stints
-SOURCE_POP_PATH=""
-# population that lowest root id is passaged from, updated after each stint
-FOCAL_POP_PATH=""
-
-if (( START_STINT > 0 )); then
 echo "downloading source population..."
-f="a=population+proc=0+series={{ series }}+stint=$(( START_STINT - 1 ))+thread=0+variation=master+ext=.bin.xz"
+f="a=population+proc=0+series={{ series }}+stint=${SOURCE_STINT}+thread=0+variation=master+ext=.bin.xz"
+# population that background strains are re-injected from, same for all stints
 SOURCE_POP_PATH="$(pwd)/${f}"
+# population that lowest root id is passaged from, updated after each stint
 FOCAL_POP_PATH="${SOURCE_POP_PATH}"
 echo "downloading ${f}"
 for retry in {1..20}; do
   aws s3 cp --quiet \
-    "s3://{{ read_bucket }}/endeavor=${ENDEAVOR}/evolve/populations/stage=0+what=generated/stint=$(( START_STINT - 1 ))/series={{ series }}/${f}" \
+    "s3://{{ read_bucket }}/endeavor=${ENDEAVOR}/evolve/populations/stage=0+what=generated/stint=${SOURCE_STINT}/series={{ series }}/${f}" \
     "${f}" \
   && echo "  ${f} download success" && break \
   || (echo "retrying ${f} download (${retry})" && sleep $((RANDOM % 10)))
   if ((${retry}==20)); then echo "${f} download fail" && exit 123123; fi
 done & pids+=($!)
-fi
 
 bash -c "cd ../dishtiny && ./configpacks/{{ configpack }}/build_native.sh"
 cp ../dishtiny/rundishtiny .
@@ -256,7 +253,9 @@ merge_population() {
 }
 
 LOOP_START_SECONDS="${SECONDS}"
-for ((STINT=START_STINT; STINT<=MAX_STINT; ++STINT)); do
+split_source
+
+for ((STINT=SOURCE_STINT+1; STINT<=MAX_STINT; ++STINT)); do
 
 if (( SECONDS - LOOP_START_SECONDS >= MAX_LOOP_SECONDS )); then
   echo "time limit reached, quitting before stint ${STINT}"
@@ -274,16 +273,9 @@ mkdir "stint=${STINT}"
 pushd "stint=${STINT}"
 cp ../rundishtiny .
 
-if (( STINT == 0 )); then
-  GENESIS="generate"
-else
-  GENESIS="reconstitute"
-  [[ -d "${BACKGROUND_DIR}" ]] || split_source
-  # passage lowest root id from last stint
-  # and re-inject all other root ids, as they were in the source population
-  merge_population "$(pwd)/a=population+proc=0+series={{ series }}+stint=$(( STINT - 1 ))+thread=0+variation=master+ext=.bin.xz"
-fi
-echo "GENESIS ${GENESIS}"
+# passage lowest root id from last stint
+# and re-inject all other root ids, as they were in the source population
+merge_population "$(pwd)/a=population+proc=0+series={{ series }}+stint=$(( STINT - 1 ))+thread=0+variation=master+ext=.bin.xz"
 
 ls
 
@@ -526,8 +518,6 @@ shopt -u nullglob
 
 FOCAL_POP_PATH="$(pwd)/outartifacts/a=population+proc=0+series={{ series }}+stint=${STINT}+thread=0+variation=master+ext=.bin.xz"
 [[ -f "${FOCAL_POP_PATH}" ]] || { echo "${FOCAL_POP_PATH} missing" && exit 1; }
-# if we generated the population, stint 0 is the source
-SOURCE_POP_PATH="${SOURCE_POP_PATH:-${FOCAL_POP_PATH}}"
 
 popd
 

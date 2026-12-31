@@ -16,9 +16,9 @@ printerr() {
 trap 'printerr $LINENO' ERR
 
 if (( "$#" < 8 )); then
-  echo "USAGE: [read_bucket] [write_bucket] [configpack] [container_tag] [repo_sha] [start_stint] [max_stint] [series...]"
-  echo "  start_stint: if nonzero, load evolved population at start_stint - 1"
-  echo "    from read_bucket; if 0, generate a new population"
+  echo "USAGE: [read_bucket] [write_bucket] [configpack] [container_tag] [repo_sha] [source_stint] [max_stint] [series...]"
+  echo "  source_stint: stint in read_bucket to load source population from"
+  echo "  runs source_stint + 1 through max_stint, or until 3h elapse"
   exit 1
 fi
 
@@ -42,8 +42,8 @@ REPO_SHA="${1}"
 echo "REPO_SHA ${REPO_SHA}"
 shift
 
-START_STINT="${1}"
-echo "START_STINT ${START_STINT}"
+SOURCE_STINT="${1}"
+echo "SOURCE_STINT ${SOURCE_STINT}"
 shift
 
 MAX_STINT="${1}"
@@ -92,7 +92,7 @@ echo "WRITE_BUCKET ${WRITE_BUCKET}"
 echo "CONFIGPACK ${CONFIGPACK}"
 echo "CONTAINER_TAG ${CONTAINER_TAG}"
 echo "REPO_SHA ${REPO_SHA}"
-echo "START_STINT ${START_STINT}"
+echo "SOURCE_STINT ${SOURCE_STINT}"
 echo "MAX_STINT ${MAX_STINT}"
 echo "SERIES ${SERIES}"
 
@@ -112,7 +112,7 @@ configpack: "${CONFIGPACK}"
 container_tag: "${CONTAINER_TAG}"
 repo_sha: "${REPO_SHA}"
 series: "\${just_one_series}"
-start_stint: "${START_STINT}"
+source_stint: "${SOURCE_STINT}"
 max_stint: "${MAX_STINT}"
 J2_HEREDOC_EOF
 
