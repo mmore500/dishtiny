@@ -106,9 +106,6 @@ MAX_LOOP_SECONDS=10800
 
 (( SOURCE_STINT < MAX_STINT )) \
 || { echo "source_stint must be < max_stint" && exit 1; }
-# same keys are used as evolvejob, so would clobber source data
-[[ "{{ read_bucket }}" != "{{ write_bucket }}" ]] \
-|| { echo "read_bucket and write_bucket must differ" && exit 1; }
 
 echo "ENDEAVOR ${ENDEAVOR}"
 echo "GENESIS ${GENESIS}"
