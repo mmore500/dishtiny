@@ -186,7 +186,9 @@ echo "-------------------------"
 
 WORK_DIR="$(pwd)"
 BACKGROUND_DIR="${WORK_DIR}/background"
-# has to fit focal and background populations together, without truncation
+# number of cells in simulated world
+POP_SIZE=3600
+# world size for helpers, has to be at least POP_SIZE
 HELPER_N_CELLS=14400
 
 # usage: run_helper [num cells to dump] [rundishtiny args...]
@@ -215,14 +217,13 @@ census_lowest_root() {
 }
 
 # innoculate genesis requires one file per root id, so peel off one at a time
-# sets FOCAL_ROOT and NUM_BACKGROUND, populates BACKGROUND_DIR
+# sets FOCAL_ROOT, populates BACKGROUND_DIR
 split_source() {
   local remainder="${SOURCE_POP_PATH}"
   local next
   census_lowest_root "${remainder}"
   FOCAL_ROOT="${LOWEST_ROOT}"
-  NUM_BACKGROUND="${NUM_OTHER}"
-  (( NUM_BACKGROUND > 0 )) || { echo "source has no background"; return 1; }
+  (( NUM_OTHER > 0 )) || { echo "source has no background"; return 1; }
   mkdir "${BACKGROUND_DIR}"
 
   while (( NUM_OTHER > 0 )); do
@@ -245,9 +246,38 @@ merge_population() {
   || { echo "focal root ${FOCAL_ROOT} went extinct"; return 1; }
 
   pushd "$(mktemp -d)" > /dev/null
-  cp "${BACKGROUND_DIR}"/* .
+  # background fills whatever space the focal root doesn't occupy,
+  # split among background roots in proportion to source abundance
+  # (written to file instead of piped so that failure isn't masked)
+  python3 - "${BACKGROUND_DIR}" "$(( POP_SIZE - NUM_LOWEST ))" > doses.txt << 'PY_EOF'
+import os
+import re
+import sys
+
+directory, fill = sys.argv[1], int(sys.argv[2])
+filenames = sorted(os.listdir(directory))
+counts = [int(re.search(r"dose=(\d+)", f).group(1)) for f in filenames]
+quotas = [fill * count / sum(counts) for count in counts]
+doses = [int(quota) for quota in quotas]
+# round up largest remainders, so that doses sum to fill
+by_remainder = sorted(range(len(doses)), key=lambda i: doses[i] - quotas[i])
+for i in by_remainder[: fill - sum(doses)]:
+    doses[i] += 1
+for filename, dose in zip(filenames, doses):
+    root_id = re.search(r"root_id=(\d+)", filename).group(1)
+    print(os.path.join(directory, filename), root_id, dose)
+PY_EOF
+
+  local src root dose
+  while read -r src root dose; do
+    echo "background root ${root} gets ${dose} cells"
+    if (( dose > 0 )); then
+      cp "${src}" "filter_lowest_root+root_id=${root}+dose=${dose}+a=population+ext=.bin.xz"
+    fi
+  done < doses.txt
+
   cp "${FOCAL_POP_PATH}" "filter_lowest_root+root_id=${FOCAL_ROOT}+dose=${NUM_LOWEST}+a=population+ext=.bin.xz"
-  run_helper "$(( NUM_LOWEST + NUM_BACKGROUND ))" -GENESIS innoculate -ARTIFACTS_DUMP 1 -STINT "${STINT}" -SERIES {{ series }}
+  run_helper "${POP_SIZE}" -GENESIS innoculate -ARTIFACTS_DUMP 1 -STINT "${STINT}" -SERIES {{ series }}
   cp outartifacts/*a=population*.bin.xz "${1}"
   popd > /dev/null
 }
@@ -315,7 +345,7 @@ ssh -o "StrictHostKeyChecking no" -o "UserKnownHostsFile /dev/null" \
   mpiexec.hydra --version
   $( (( N_PROCS > 1 )) && echo mpiexec.hydra -n "${N_PROCS}" singularity exec --pwd "$(pwd)" "${SINGULARITY_CONTAINER}" ) \
     ./rundishtiny \
-    -N_THREADS "${N_THREADS}" -RUN_SECONDS {{ 60 if series | int < 1000 else 600 }} -GENESIS "${GENESIS}" -ARTIFACTS_DUMP 1 -DATA_DUMP 1 -WEAK_SCALING 1 -N_CELLS 3600 -PHENOTYPE_EQUIVALENT_NOPOUT_LOWEST_ROOT 0 -STINT "${STINT}" -SERIES {{ series }} -ALL_DRAWINGS_WRITE $(( STINT % 10 == 0 )) -RUNNINGLOGS_DUMP $(( STINT % 10 == 0 )) -CENSUS_WRITE $(( STINT % 10 == 0 )) -autoinstall "https://raw.githubusercontent.com/mmore500/dishtiny-assets-2022-12-18/configpacks/{{ configpack }}/evolvejob/@{{ repo_sha }}/assets.tar.gz" -TREATMENT "{{ configpack }}" \
+    -N_THREADS "${N_THREADS}" -RUN_SECONDS {{ 60 if series | int < 1000 else 600 }} -GENESIS "${GENESIS}" -ARTIFACTS_DUMP 1 -DATA_DUMP 1 -WEAK_SCALING 1 -N_CELLS "${POP_SIZE}" -PHENOTYPE_EQUIVALENT_NOPOUT_LOWEST_ROOT 0 -STINT "${STINT}" -SERIES {{ series }} -ALL_DRAWINGS_WRITE $(( STINT % 10 == 0 )) -RUNNINGLOGS_DUMP $(( STINT % 10 == 0 )) -CENSUS_WRITE $(( STINT % 10 == 0 )) -autoinstall "https://raw.githubusercontent.com/mmore500/dishtiny-assets-2022-12-18/configpacks/{{ configpack }}/evolvejob/@{{ repo_sha }}/assets.tar.gz" -TREATMENT "{{ configpack }}" \
   && echo "simulation exit success" \
   || ( echo "simulation error code $?" && exit 1 )
 MPIEXEC_HEREDOC_EOF
