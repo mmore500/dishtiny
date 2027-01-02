@@ -6,7 +6,7 @@
 #SBATCH --output="/mnt/scratch/%u/slurmlogs/a=evolve-critnopoutsift+job=%j+series={{ series }}+source_stint={{ source_stint }}+ext.log"
 #SBATCH --mem=24G
 #SBATCH --ntasks 1
-#SBATCH --cpus-per-task 4
+#SBATCH --cpus-per-task 1
 #SBATCH --mail-type=FAIL
 #SBATCH --mail-user=mawni4ah2o@pomail.net
 #SBATCH --account=ecode
@@ -98,7 +98,7 @@ ENDEAVOR={{ series | int // 1000 }}
 SOURCE_SERIES={{ series | int % 100000 }}
 SOURCE_ENDEAVOR={{ series | int % 100000 // 1000 }}
 N_PROCS=1
-N_THREADS=4
+N_THREADS=1
 GENESIS="innoculate"
 # stint in read_bucket to load source population from
 SOURCE_STINT={{ source_stint | int }}
@@ -186,7 +186,7 @@ echo "-------------------------------"
 # uses -RUN 0, so genomes are rearranged between files but not evolved
 
 WORK_DIR="$(pwd)"
-# number of cells simulated per thread
+# number of cells in simulated world
 POP_SIZE=3600
 # world size for helper, has to be at least POP_SIZE
 HELPER_N_CELLS=14400
@@ -272,7 +272,7 @@ ssh -o "StrictHostKeyChecking no" -o "UserKnownHostsFile /dev/null" \
   mpiexec.hydra --version
   $( (( N_PROCS > 1 )) && echo mpiexec.hydra -n "${N_PROCS}" singularity exec --pwd "$(pwd)" "${SINGULARITY_CONTAINER}" ) \
     ./rundishtiny \
-    -N_THREADS "${N_THREADS}" -RUN_SECONDS {{ 60 if series | int < 1000 else 3600 }} -GENESIS "${GENESIS}" -MUTATION_RATE "0 0 0" -DIVERSITY_MAINTENANCE_INNOCULATE_GENESIS_ENABLE 1 -ARTIFACTS_DUMP 1 -DATA_DUMP 1 -WEAK_SCALING 1 -N_CELLS "${POP_SIZE}" -PHENOTYPE_EQUIVALENT_NOPOUT_LOWEST_ROOT 0 -STINT "${STINT}" -SERIES {{ series }} -ALL_DRAWINGS_WRITE $(( STINT % 10 == 0 )) -RUNNINGLOGS_DUMP $(( STINT % 10 == 0 )) -CENSUS_WRITE $(( STINT % 10 == 0 )) -autoinstall "https://raw.githubusercontent.com/mmore500/dishtiny-assets-2022-12-18/configpacks/{{ configpack }}/evolvejob/@{{ repo_sha }}/assets.tar.gz" -TREATMENT "{{ configpack }}" \
+    -N_THREADS "${N_THREADS}" -RUN_SECONDS {{ 60 if series | int < 1000 else 600 }} -GENESIS "${GENESIS}" -MUTATION_RATE "0 0 0" -DIVERSITY_MAINTENANCE_INNOCULATE_GENESIS_ENABLE 1 -ARTIFACTS_DUMP 1 -DATA_DUMP 1 -WEAK_SCALING 1 -N_CELLS "${POP_SIZE}" -PHENOTYPE_EQUIVALENT_NOPOUT_LOWEST_ROOT 0 -STINT "${STINT}" -SERIES {{ series }} -ALL_DRAWINGS_WRITE $(( STINT % 10 == 0 )) -RUNNINGLOGS_DUMP $(( STINT % 10 == 0 )) -CENSUS_WRITE $(( STINT % 10 == 0 )) -autoinstall "https://raw.githubusercontent.com/mmore500/dishtiny-assets-2022-12-18/configpacks/{{ configpack }}/evolvejob/@{{ repo_sha }}/assets.tar.gz" -TREATMENT "{{ configpack }}" \
   && echo "simulation exit success" \
   || ( echo "simulation error code $?" && exit 1 )
 MPIEXEC_HEREDOC_EOF
